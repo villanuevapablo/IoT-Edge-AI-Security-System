@@ -1,8 +1,9 @@
 #include "WiFiS3.h"
 #include "Arduino_LED_Matrix.h"
+#include "arduino_secrets.h"
 
-char ssid[] = "TP-Link_EDC6";  
-char pass[] = "59261407";      
+char ssid[] = SECRET_SSID;
+char pass[] = SECRET_PASS;
 
 const int TRIG_PIN = 3;
 const int ECHO_PIN = 4;
@@ -25,6 +26,12 @@ const uint32_t icon_cross[] = { 0x80240420, 0x24081102, 0x40420800 };
 
 void setup() {
   Serial.begin(115200); 
+  delay(2000); 
+
+  Serial.println("\n\n-----------------------------------");
+  Serial.println("   INITIALIZING SECURITY SYSTEM");
+  Serial.println("-----------------------------------");
+
   matrix.begin();
 
   pinMode(TRIG_PIN, OUTPUT);
@@ -35,12 +42,23 @@ void setup() {
 
   matrix.loadFrame(icon_warn); 
   
+  Serial.print("Connecting to WiFi: ");
+  Serial.println(ssid);
+
   while (status != WL_CONNECTED) {
+    Serial.print(".");
     status = WiFi.begin(ssid, pass);
     delay(5000);
   }
 
   server.begin();
+  
+  Serial.println("\n\n===================================");
+  Serial.println("SYSTEM ONLINE & READY");
+  Serial.println("===================================");
+  Serial.print("Dashboard URL: http://");
+  Serial.println(WiFi.localIP());
+  Serial.println("===================================");
 }
 
 void loop() {
@@ -106,6 +124,15 @@ void loop() {
        client.print(cleanLogs);
        client.print("\"}");
        
+    } else if (request.indexOf("GET /reset") >= 0) {
+       eventCounter = 0;
+       csvLogs = "";
+       client.println("HTTP/1.1 200 OK");
+       client.println("Content-Type: text/plain");
+       client.println("Connection: close");
+       client.println();
+       client.print("OK");
+
     } else {
        client.println("HTTP/1.1 200 OK");
        client.println("Content-Type: text/html");
@@ -126,6 +153,7 @@ void loop() {
        client.println("table { width: 100%; font-size: 14px; border-collapse: collapse; }");
        client.println("th { text-align: left; color: #8e8e93; font-size: 12px; text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid #e5e5ea;}");
        client.println("td { padding: 12px 0; border-bottom: 1px solid #f2f2f7; }");
+       client.println(".btn { background: #8e8e93; color: white; border: none; padding: 8px 16px; border-radius: 20px; font-size: 12px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; }");
        client.println("</style>");
        
        client.println("<script>");
@@ -146,6 +174,8 @@ void loop() {
        client.println("    document.getElementById('badge').style.background = c;");
        client.println("  }).catch(e => console.log(e));");
        client.println("}, 1000);"); 
+       
+       client.println("function clearLog() { fetch('/reset'); }");
        client.println("</script></head>");
        
        client.println("<body>");
@@ -166,7 +196,10 @@ void loop() {
        client.println("</div>");
        
        client.println("<div class='card' style='text-align:left;'>");
-       client.println("  <h3 style='margin-top:0;'>Alert History</h3>");
+       client.println("  <div style='display:flex; justify-content:space-between; align-items:center;'>");
+       client.println("    <h3 style='margin-top:0;'>Alert History</h3>");
+       client.println("    <button class='btn' onclick='clearLog()'>Clear</button>");
+       client.println("  </div>");
        client.println("  <table><thead><tr><th>ID</th><th>Time</th><th>Event</th><th>Dist</th></tr></thead>");
        client.println("  <tbody id='logs'></tbody></table>"); 
        client.println("</div>");
